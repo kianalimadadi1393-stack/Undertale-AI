@@ -1,1 +1,47 @@
 
+name: Build Undertale AI APK
+
+'on':
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Find project ZIP
+        run: |
+          find . -type f -iname '*.zip'
+
+      - name: Extract project
+        run: |
+          ZIP_FILE=$(find . -maxdepth 2 -iname 'UNDERTALE_AI_Android_Studio*.zip' -print -quit)
+          test -n "$ZIP_FILE" || { echo "ZIP not found"; exit 1; }
+          unzip -q "$ZIP_FILE" -d extracted
+          GRADLE_FILE=$(find extracted -name settings.gradle -o -name settings.gradle.kts | head -n 1)
+          test -n "$GRADLE_FILE" || { echo "Gradle settings not found"; exit 1; }
+          echo "PROJECT_DIR=$(dirname "$GRADLE_FILE")" >> "$GITHUB_ENV"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build APK
+        run: gradle assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Undertale-AI-APK
+          path: extracted/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          
